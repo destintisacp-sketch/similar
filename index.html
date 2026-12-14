@@ -1,181 +1,198 @@
+
 <!DOCTYPE html>
 <html lang="id">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Mawar Partikel</title>
+<title>Bunga Partikel</title>
 <style>
-  :root { color-scheme: dark; }
-  html, body { margin: 0; height: 100%; background: #000; overflow: hidden; }
-  canvas { display: block; width: 100%; height: 100%; touch-action: manipulation; }
-  p { position: fixed; left: 16px; right: 16px; bottom: 6%; margin: 0; text-align: center;
-      color: #f3d6de; font: bold 26px Georgia, serif; text-shadow: 0 0 12px #ff2a78; pointer-events: none; }
+  html,body{margin:0;height:100%;background:#03040a;overflow:hidden}
+  canvas{display:block;width:100%;height:100%;touch-action:manipulation;cursor:pointer}
+  p{position:fixed;left:0;right:0;bottom:14px;margin:0;text-align:center;color:#8d93b5;font:13px sans-serif;pointer-events:none}
 </style>
 </head>
 <body>
-<canvas id="c" aria-label="Animasi mawar dari partikel"></canvas>
-<p>I LOVE YOU BUNDA ❤️</p>
+<canvas id="c" aria-label="Animasi bunga partikel yang tumbuh, mekar, dan layu"></canvas>
+<p>Ketuk layar: layu / mekar</p>
 <script>
-const cv = document.getElementById('c'), x = cv.getContext('2d');
+const c = document.getElementById('c'), x = c.getContext('2d');
 let W, H, S;
-function resize() {
+function resize(){
   const d = Math.min(devicePixelRatio || 1, 2);
   W = innerWidth; H = innerHeight;
-  cv.width = W * d; cv.height = H * d;
-  x.setTransform(d, 0, 0, d, 0, 0);
-  S = Math.min(W / 340, H / 560);   // skala mengikuti ukuran layar
+  c.width = W*d; c.height = H*d;
+  x.setTransform(d,0,0,d,0,0);
+  S = Math.min(W/340, H/520);
 }
 addEventListener('resize', resize); resize();
 
-const R = (a = 1, b = 0) => b + Math.random() * (a - b);
-const parts = [];
-// g: 0 = batang/daun, 1 = kelopak
-function add(px, py, color, g, delay, depth = 0) {
-  parts.push({ px, py, color, g, delay, depth,
-    rx: R(220, -220), ry: R(-250, -700), s: R(2.2, .8), ph: R(6.28) });
-}
+const R = Math.random, TAU = Math.PI*2;
+const lerp = (a,b,t) => a+(b-a)*t;
+const clamp = t => Math.max(0, Math.min(1, t));
+const ease = t => { t = clamp(t); return t*t*(3-2*t); };
+const P = [];
+function add(type, n, make){ for(let i=0;i<n;i++) P.push({type, tw:R()*TAU, ...make(i)}); }
 
-// Batang (koordinat: pusat bunga di 0,0)
-const stemX = t => Math.sin(t * 3) * 9;
-for (let i = 0; i < 420; i++) {
-  const t = Math.random();
-  add(stemX(t) + R(3, -3), 30 + t * 260, '#1fae6a', 0, (1 - t) * .9);
-}
-
-// Daun: bentuk lancip dengan tulang daun bergerigi
-function leaf(t, angle, len) {
-  const bx = stemX(t), by = 30 + t * 260, c = Math.cos(angle), s = Math.sin(angle);
-  for (let i = 0; i < 480; i++) {
-    const u = Math.random();
-    const width = Math.sin(Math.PI * u) * len * .25 * (1 + .12 * Math.sin(u * 40));
-    const k = i % 4;
-    const v = k === 0 ? (Math.random() < .5 ? -1 : 1) * width   // tepi
-            : k === 1 ? R(2, -2)                                // tulang tengah
-            : R(width, -width);                                 // isi
-    add(bx + u * len * c - v * s, by + u * len * s + v * c,
-        k < 2 ? '#3ee89a' : '#0f7d4c', 0, .5 + u * .6);
-  }
-}
-leaf(.45, Math.PI + .45, 85);
-leaf(.55, -.45, 90);
-leaf(.22, -.7, 50);
-
-// Kelopak: beberapa lapis, dari luar (gelap) ke dalam (terang)
-const layers = [
-  // jumlah, radius, warna tepi, warna isi
-  [6, 108, '#e0114f', '#8c0730'],
-  [6,  85, '#ff2a78', '#b30d4e'],
-  [5,  62, '#ff55a8', '#d6197a'],
-  [4,  42, '#ff8fd0', '#f0409c'],
-  [3,  22, '#ffe3f2', '#ff9ed4']
-];
-layers.forEach(([n, r, edge, fill], L) => {
-  for (let p = 0; p < n; p++) {
-    const mid = p / n * 6.283 + L * .6;
-    for (let i = 0; i < 300; i++) {
-      const isEdge = i % 3 === 0;
-      const a = R(1, -1);
-      const rim = r * (1 - .22 * a * a + .04 * Math.sin(a * 9 + p));
-      const d = isEdge ? rim : rim * Math.sqrt(Math.random());
-      const th = mid + a * (3.6 / n) * (.4 + .6 * d / r);
-      add(Math.cos(th) * d, Math.sin(th) * d * .78 - L * 3,
-          isEdge ? edge : fill, 1, 1.3 + (4 - L) * .12, L);
-    }
+// Kelopak: 3 lapis (ubah warna hue di sini)
+[[9,.0,118,224],[7,.4,94,244],[5,.8,68,264]].forEach(([n,off,L,hue],layer)=>{
+  for(let k=0;k<n;k++){
+    const a = k/n*TAU + off;
+    add('petal', 520, i => {
+      const edge = i < 110;
+      return { a, layer, L, u: Math.pow(R(),.7), v: edge ? (R()<.5?-1:1) : R()*2-1,
+               col: `hsl(${hue+R()*16},95%,${edge?72:55}%)` };
+    });
   }
 });
-
-const stars = Array.from({ length: 90 }, () => [R(), R(), R(1.6, .4), R(6.28)]);
-const ease = v => { v = Math.max(0, Math.min(1, v)); return v * v * (3 - 2 * v); };
-
-let start = performance.now();
-cv.addEventListener('pointerdown', () => { start = performance.now(); x.clearRect(0, 0, W, H); });
-
-// bunga susulan: [posisi X (bagian lebar layar), ukuran, mulai tumbuh (detik), warna]
-const garden = [
-  [-.30, .58, 6.0, 270],   // ungu
-  [ .31, .62, 7.2, 22],    // jingga
-  [-.16, .40, 8.6, null],
-  [ .17, .43, 9.6, 235],   // biru keunguan
-  [-.42, .36, 10.8, 5],
-  [ .43, .34, 11.6, 305]
-];
-
-const tinted = hue => parts.map(p =>
-  p.g && hue !== null ? `hsl(${hue},90%,${38 + (4 - p.depth) * 9}%)` : p.color);
-const gardenColors = garden.map(f => tinted(f[3]));
-
-// gambar satu mawar; sprout = true berarti tumbuh dari tanah
-function rose(now, t, cx, cy, sc, step, sprout, fall, colors) {
-  const bloom = ease((t - 3.2) / 2.8);
-  const sway = Math.sin(now / 1400 + cx) * 5;
-  for (let i = 0; i < parts.length; i += step) {
-    const p = parts[i];
-    const delay = sprout && !p.g ? (290 - p.py) / 290 * 1.6 : p.delay;
-    const k = ease((t - delay) / 1.6);
-    if (sprout && k === 0) continue;
-    let tx = p.px, ty = p.py;
-    if (p.g) {
-      const open = ease(bloom * 1.5 - (4 - p.depth) * .1);
-      const budX = p.px * .25;
-      const budY = p.py * .45 - (1 - Math.min(1, Math.abs(p.px) / 80)) * 14;
-      const spin = (1 - open) * .9;
-      const ox = p.px * Math.cos(spin) - p.py * Math.sin(spin) * .5;
-      tx = budX + (ox - budX) * open;
-      ty = budY + (p.py - budY) * open;
-    }
-    const h = Math.max(0, (290 - p.py) / 290);
-    const fx = sprout ? 0 : p.rx, fy = sprout ? 290 : p.ry;
-    const X = fx + (tx + sway * h - fx) * k + Math.sin(now / 500 + p.ph) * (1 + fall * 30);
-    const Y = fy + (ty - fy) * k + Math.cos(now / 600 + p.ph) + fall * fall * (380 + (i % 40));
-    x.globalAlpha = (.55 + .35 * Math.sin(now / 300 + p.ph)) * (1 - fall);
-    x.fillStyle = colors ? colors[i] : p.color;
-    x.fillRect(cx + X * sc, cy + Y * sc, p.s * sc * (sprout ? 1.5 : 1), p.s * sc * (sprout ? 1.5 : 1));
-  }
+// Benang sari (tangkai + kepala sari) dan putik di tengah
+for(let k=0;k<9;k++){
+  const a = k/9*TAU + .2;
+  add('core', 28, i => ({ a, r:17, h:34, u: i<12 ? 1 : R(), d: i<12 ? 2 : .4, col: i<12 ? '#e6c8ff' : '#b9a6ff' }));
 }
+add('core', 70, i => ({ a:0, r:0, h:40, u: i<35 ? 1 : R(), d: i<35 ? 3 : 1, col: i<35 ? '#d98cff' : '#f0d8ff' }));
+// Batang
+add('stem', 2000, i => ({ s:R(), a:R()*TAU, col:`hsl(${214+R()*18},90%,${i%4?50:68}%)` }));
+// Daun
+[[.25,0],[.42,Math.PI],[.58,.6]].forEach(([s,a])=>{
+  add('leaf', 700, i => ({ s, a, u:R(), v: i<130 ? (R()<.5?-1:1) : (i<170 ? 0 : R()*2-1),
+    col:`hsl(${208+R()*22},90%,${i<170?70:46}%)` }));
+});
+// Tanah
+add('soil', 1900, () => {
+  const q = Math.pow(R(),.55), a = R()*TAU, r = q*215;
+  const bukit = 48*Math.pow(1-q*q, 1.4);            // tinggi gundukan
+  return { px:Math.cos(a)*r, pz:Math.sin(a)*r*.55, py:-44 + bukit*(.3+.7*R()) + (R()-.5)*8,
+           col:`hsla(${230+R()*30},12%,${35+R()*40}%,.75)` };
+});
+// Serbuk sari melayang
+add('pollen', 160, () => ({ r:40+R()*110, a:R()*TAU, y:R(), sp:.2+R()*.5, col:'#c9c2ff' }));
 
-function draw(now) {
-  // siklus 24 detik: mawar utama mekar -> taman tumbuh -> luruh
-  const t = ((now - start) / 1000) % 24;
-  const bloom = ease((t - 3.2) / 2.8);
-  const fall = ease((t - 22) / 2);
+// Gelembung bintik-bintik (titik di permukaan bola + beberapa lingkaran tipis)
+add('bubble', 420, () => ({ u:R()*2-1, a:R()*TAU, s:R()<.08?2.4:1.2, col:`hsl(${230+R()*40},90%,80%)` }));
+add('bubble', 600, i => {
+  const n = i%5, q = R()*TAU, tilt = n*.63;
+  const u = Math.sin(q)*Math.cos(tilt);
+  return { u, a:Math.atan2(Math.sin(q)*Math.sin(tilt), Math.cos(q)), s:.9, col:'hsl(248,80%,75%)' };
+});
+
+let manual = null, wilt = 1, start = null, last = 0;
+c.addEventListener('pointerdown', () => manual = wilt > .5 ? 0 : 1);
+
+function frame(ms){
+  if(start === null) start = last = ms;
+  const t = (ms-start)/1000, dt = (ms-last)/1000; last = ms;
+  // Siklus 19 detik: layu (0-3), proses mekar (3-5), mekar penuh (5-15), menyusut (15-18), hilang (18-19)
+  const cyc = t % 19;
+  const auto = cyc < 3 ? 1 : 0;
+  wilt += ((manual ?? auto) - wilt) * Math.min(1, dt*1.1);
+  if(cyc < .1 && manual === null) wilt = 1;
+
+  const shrink = ease((cyc-15)/3);
+  const grow = ease(cyc/1.5) * (1-shrink);
+  const bloom = ease((1-wilt-.25)/.7) * (1-ease((cyc-15)/2));
+  const height = 250*grow, head = grow;
+
+  // Lengkung batang: makin layu, ujungnya makin merunduk
+  const path = [{x:0,y:0,ang:0}];
+  for(let i=1;i<=40;i++){
+    const s = i/40, ang = .16*Math.sin(s*3 + t*1.1) + wilt*2.1*s*s*s, p = path[i-1];
+    path.push({ x:p.x + Math.sin(ang)*height/40, y:p.y + Math.cos(ang)*height/40, ang });
+  }
+  const at = s => path[Math.round(s*40)];
+  const top = path[40];
 
   x.globalCompositeOperation = 'source-over';
-  x.fillStyle = 'rgba(0,0,0,.35)';
-  x.fillRect(0, 0, W, H);
+  x.fillStyle = '#03040a'; x.fillRect(0,0,W,H);
   x.globalCompositeOperation = 'lighter';
 
-  x.fillStyle = '#ffd9e6';
-  for (const [sx, sy, s, ph] of stars) {
-    x.globalAlpha = .25 + .25 * Math.sin(now / 700 + ph);
-    // bintang turun terus; yang besar turun lebih cepat (efek kedalaman)
-    x.fillRect(sx * W, (sy * H + now * .03 * s) % H, s, s * 2);
+  const yaw = Math.sin(t*.35)*.18, cy = Math.cos(yaw), sy = Math.sin(yaw);
+
+  for(const p of P){
+    if(p.type !== 'soil' && grow < .02) continue;
+    let X=0, Y=0, Z=0, alpha=.85, size=1.5;
+
+    if(p.type === 'petal'){
+      const open = [.05,.5,1.1][p.layer];
+      const el = lerp(open, -.7, wilt);
+      const L = p.L*head, u = p.u;
+      // posisi kuncup -> posisi mekar
+      const rBud = L*.27*Math.sin(u*2.8)*(1-p.layer*.2), yBud = L*.8*u;
+      const rOpen = L*u*Math.cos(el), yOpen = L*u*Math.sin(el) + L*.28*u*u*(1-wilt);
+      const r = lerp(rBud, rOpen, bloom), y = lerp(yBud, yOpen, bloom);
+      const w = p.v * L*.29*Math.sin(Math.PI*Math.pow(u,.85)) * lerp(.7,1,bloom);
+      const lx = Math.cos(p.a)*r - Math.sin(p.a)*w;
+      Z = Math.sin(p.a)*r + Math.cos(p.a)*w;
+      // miringkan kepala bunga supaya menghadap penonton
+      const tau = .95*(1-wilt), yf = y*Math.cos(tau) + Z*Math.sin(tau);
+      Z = Z*Math.cos(tau) - y*Math.sin(tau);
+      // ikut miring bersama ujung batang
+      const cs = Math.cos(top.ang), sn = Math.sin(top.ang);
+      X = top.x + lx*cs + yf*sn;
+      Y = top.y - lx*sn + yf*cs;
+    }
+    else if(p.type === 'core'){
+      const u = p.u, j = p.d;
+      const lx = Math.cos(p.a)*p.r*u*bloom + Math.sin(p.tw)*j;
+      const y = p.h*u*head + Math.cos(p.tw*3)*j;
+      Z = Math.sin(p.a)*p.r*u*bloom + Math.cos(p.tw)*j;
+      const tau = .95*(1-wilt), yf = y*Math.cos(tau) + Z*Math.sin(tau);
+      Z = Z*Math.cos(tau) - y*Math.sin(tau);
+      const cs = Math.cos(top.ang), sn = Math.sin(top.ang);
+      X = top.x + lx*cs + yf*sn;
+      Y = top.y - lx*sn + yf*cs;
+      alpha = bloom*.8; size = 1.4;
+    }
+    else if(p.type === 'stem'){
+      // posisi dihaluskan di antara dua titik batang supaya tidak putus-putus
+      const f = p.s*40, i = Math.min(39, Math.floor(f)), m = path[i], n = path[i+1];
+      const r = (8 - p.s*3.5) * (.4 + .6*grow);       // tebal tangkai: pangkal lebih besar
+      X = lerp(m.x, n.x, f-i) + Math.cos(p.a)*r;
+      Y = lerp(m.y, n.y, f-i);
+      Z = Math.sin(p.a)*r;
+    }
+    else if(p.type === 'leaf'){
+      const g = ease((grow-p.s)*3);
+      if(!g) continue;
+      const q = at(p.s), L = 92*g, u = p.u;
+      const r = L*u, w = p.v*L*.42*Math.sin(Math.PI*u);
+      X = q.x + Math.cos(p.a)*r - Math.sin(p.a)*w;
+      Z = Math.sin(p.a)*r + Math.cos(p.a)*w*.6;
+      Y = q.y + L*(.7*u - .4*u*u) - wilt*L*u*u + w*.75;
+    }
+    else if(p.type === 'soil'){
+      X = p.px; Y = p.py; Z = p.pz; size = 1.3;
+    }
+    else if(p.type === 'bubble'){
+      const rad = 125*grow*ease(bloom*1.2), r = Math.sqrt(1-p.u*p.u)*rad, a = p.a + t*.15;
+      X = top.x + Math.cos(a)*r; Z = Math.sin(a)*r; Y = top.y + 35*grow + p.u*rad;
+      alpha = bloom*.8; size = p.s;
+    }
+    else {
+      const a = p.a + t*p.sp*.4, h = (p.y + t*p.sp*.08) % 1;
+      X = top.x + Math.cos(a)*p.r; Z = Math.sin(a)*p.r;
+      Y = top.y - 70 + h*170;
+      alpha = Math.sin(h*Math.PI)*bloom*(1-wilt);
+    }
+
+    const diam = p.type === 'soil';                  // tanah tidak ikut berputar
+    const rx = diam ? X : X*cy - Z*sy, rz = diam ? Z : X*sy + Z*cy;
+    const k = 600/(600+rz);
+    x.globalAlpha = clamp(alpha*(diam ? 1 : .75 + .25*Math.sin(t*2+p.tw))) * (diam ? 1 : 1-wilt*(p.type==='petal' ? .72 : .35));
+    // saat layu, warna sebagian partikel memudar jadi abu kecokelatan
+    x.fillStyle = (p.type!=='soil' && p.tw/TAU < wilt*.75) ? '#8a7f78' : p.col;
+    x.fillRect(W/2 + rx*k*S, H*.82 - (Y + rz*.18)*k*S, size*k*S, size*k*S);
   }
 
-  const cx = W / 2, cy = H * .36;
-  const sway = Math.sin(now / 1400 + cx) * 5;
-  const ground = cy + 290 * S;
-  const spread = Math.min(W, 620 * S);   // agar tidak terlalu renggang di laptop
+  // Cahaya lembut di sekitar bunga
+  const gx = W/2 + top.x*cy*S, gy = H*.82 - (top.y+30)*S;
+  const glow = x.createRadialGradient(gx,gy,0,gx,gy,140*S);
+  glow.addColorStop(0, `rgba(130,90,255,${.16*bloom*(1-wilt)})`);
+  glow.addColorStop(1, 'rgba(130,90,255,0)');
+  x.globalAlpha = 1; x.fillStyle = glow; x.fillRect(0,0,W,H);
 
-  for (const [n, [gx, size, at]] of garden.entries()) {
-    if (t < at) continue;
-    rose(now, t - at, cx + gx * spread, ground - 290 * size * S, size * S, 4, true, fall, gardenColors[n]);
-  }
-  rose(now, t, cx, cy, S, 1, false, fall);
-
-  // cahaya di tengah bunga
-  const glow = bloom * (1 - fall);
-  if (glow > 0) {
-    const gx = cx + sway * S, g = x.createRadialGradient(gx, cy, 0, gx, cy, 70 * S);
-    g.addColorStop(0, 'rgba(255,190,220,.12)');
-    g.addColorStop(1, 'rgba(255,0,90,0)');
-    x.globalAlpha = glow;
-    x.fillStyle = g;
-    x.fillRect(gx - 70 * S, cy - 70 * S, 140 * S, 140 * S);
-  }
-  x.globalAlpha = 1;
-  requestAnimationFrame(draw);
+  requestAnimationFrame(frame);
 }
-requestAnimationFrame(draw);
+requestAnimationFrame(frame);
 </script>
 </body>
 </html>
